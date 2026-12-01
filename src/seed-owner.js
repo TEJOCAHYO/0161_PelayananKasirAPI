@@ -43,4 +43,12 @@ async function seedOwner() {
         console.log("Akun pemilik berhasil dibuat:");
         console.table(result.rows);
     } finally {
-    
+        await pool.end();
+    }
+}
+
+seedOwner().catch(async (error) => {
+    console.error("Gagal membuat akun pemilik:", error.message);
+    await pool.end();
+    process.exit(1);
+});
