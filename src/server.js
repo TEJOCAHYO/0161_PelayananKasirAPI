@@ -100,4 +100,30 @@ app.use('/api/reports', reportRoutes);
 app.get(
     '/api/pemilik/dashboard',
     autentikasi,
-  
+    hanyaPeran('PEMILIK'),
+    (req, res) => {
+        res.status(200).json({
+            success: true,
+            message: 'Akses dashboard pemilik berhasil',
+            user: req.user
+        });
+    }
+);
+
+app.get(
+    '/api/kasir/dashboard',
+    autentikasi,
+    hanyaPeran('PEMILIK', 'KASIR'),
+    (req, res) => {
+        res.status(200).json({
+            success: true,
+            message: 'Akses dashboard berhasil',
+            user: req.user
+        });
+    }
+);
+
+// ========================================
+// ENDPOINT TIDAK DITEMUKAN
+// ========================================
+
