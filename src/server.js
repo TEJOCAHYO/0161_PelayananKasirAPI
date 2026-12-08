@@ -82,3 +82,22 @@ app.get('/api/health/database', async (req, res) => {
 // ========================================
 // ROUTES APLIKASI
 // ========================================
+
+app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/menu-categories', menuCategoryRoutes);
+app.use('/api/menus', menuRoutes);
+app.use('/api/transactions', transactionRoutes);
+app.use('/api/expense-categories', expenseCategoryRoutes);
+app.use('/api/expenses', expenseRoutes);
+app.use('/api/cash-closings', cashClosingRoutes);
+app.use('/api/reports', reportRoutes);
+
+// ========================================
+// CONTOH PEMBATASAN AKSES PEMILIK & KASIR
+// ========================================
+
+app.get(
+    '/api/pemilik/dashboard',
+    autentikasi,
+  
