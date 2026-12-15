@@ -21,3 +21,33 @@ export async function autentikasi(req, res, next) {
             message: 'Access token tidak valid atau sudah kedaluwarsa'
         });
     }
+
+    try {
+        // Role dan status aktif selalu dicek ke database
+        const [rows] = await pool.query(
+            'SELECT id, username, peran, aktif FROM pengguna WHERE id = ? LIMIT 1',
+            [decoded.sub]
+        );
+
+        if (rows.length === 0 || !rows[0].aktif) {
+            return res.status(403).json({
+                success: false,
+                message: 'Akun tidak ditemukan atau dinonaktifkan'
+            });
+        }
+
+        req.user = {
+            id: rows[0].id,
+            username: rows[0].username,
+            peran: rows[0].peran
+        };
+        next();
+    } catch (error) {
+        console.error('Auth error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Gagal memeriksa akun'
+        });
+    }
+}
+
