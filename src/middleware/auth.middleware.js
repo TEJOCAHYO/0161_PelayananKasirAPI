@@ -51,3 +51,22 @@ export async function autentikasi(req, res, next) {
     }
 }
 
+export function hanyaPeran(...peranDiizinkan) {
+    return (req, res, next) => {
+        if (!req.user) {
+            return res.status(401).json({
+                success: false,
+                message: 'Pengguna belum terautentikasi'
+            });
+        }
+
+        if (!peranDiizinkan.includes(req.user.peran)) {
+            return res.status(403).json({
+                success: false,
+                message: 'Kamu tidak memiliki izin untuk mengakses fitur ini'
+            });
+        }
+
+        next();
+    };
+}
