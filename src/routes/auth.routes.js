@@ -140,3 +140,77 @@ router.post('/login', async (req, res) => {
         const accessToken = createAccessToken(user);
         const refreshToken = createRefreshToken(user);
         await simpanRefreshToken(pool, user.id, refreshToken);
+
+        const payload = formatUserPayload(user);
+        return res.status(200).json({
+            success: true,
+            message: 'Login berhasil',
+            data: { pengguna: payload, user: payload, accessToken, refreshToken }
+        });
+    } catch (error) {
+        console.error('Login error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Terjadi kesalahan saat login'
+        });
+    }
+});
+
+// REFRESH TOKEN
+router.post('/refresh', async (req, res) => {
+    const { refreshToken } = req.body;
+    if (!refreshToken) {
+        return res.status(400).json({
+            success: false,
+            message: 'Refresh token wajib dikirim'
+        });
+    }
+
+    let decoded;
+    try {
+        decoded = jwt.verify(refreshToken, getRefreshSecret());
+        if (decoded.type !== 'refresh' || !decoded.sub) {
+            throw new Error('Jenis refresh token tidak valid');
+        }
+    } catch (error) {
+        return res.status(401).json({
+            success: false,
+            message: 'Refresh token tidak valid atau kedaluwarsa'
+        });
+    }
+
+    let conn;
+    try {
+        conn = await pool.getConnection();
+        await conn.beginTransaction();
+
+        const [rows] = await conn.query(
+            `SELECT p.id, p.nama, p.username, p.peran, p.aktif
+             FROM refresh_tokens rt
+             JOIN pengguna p ON p.id = rt.pengguna_id
+             WHERE rt.token_hash = ?
+               AND rt.pengguna_id = ?
+               AND rt.revoked_at IS NULL
+               AND rt.expires_at > NOW()
+             FOR UPDATE`,
+            [hashToken(refreshToken), decoded.sub]
+        );
+
+        if (rows.length === 0) {
+            await conn.rollback();
+            return res.status(401).json({
+                success: false,
+                message: 'Refresh token sudah digunakan atau dicabut'
+            });
+        }
+
+        const user = rows[0];
+        if (!user.aktif) {
+            await conn.rollback();
+            return res.status(403).json({
+                success: false,
+                message: 'Akun sedang dinonaktifkan'
+            });
+        }
+
+        
