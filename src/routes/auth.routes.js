@@ -92,4 +92,51 @@ router.post('/register', async (req, res) => {
                 message: 'Username sudah digunakan'
             });
         }
-   
+        console.error('Register error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Terjadi kesalahan saat registrasi'
+        });
+    }
+});
+
+// LOGIN
+router.post('/login', async (req, res) => {
+    const { username, password } = req.body;
+
+    if (!username || !password) {
+        return res.status(400).json({
+            success: false,
+            message: 'Username dan password wajib diisi'
+        });
+    }
+
+    try {
+        const [rows] = await pool.query(
+            `SELECT id, nama, username, password_hash, peran, aktif
+             FROM pengguna WHERE username = ? LIMIT 1`,
+            [String(username).trim()]
+        );
+
+        const user = rows[0];
+        const passwordValid = user
+            ? await bcrypt.compare(String(password), user.password_hash)
+            : false;
+
+        if (!passwordValid) {
+            return res.status(401).json({
+                success: false,
+                message: 'Username atau password salah'
+            });
+        }
+
+        if (!user.aktif) {
+            return res.status(403).json({
+                success: false,
+                message: 'Akun sedang dinonaktifkan'
+            });
+        }
+
+        const accessToken = createAccessToken(user);
+        const refreshToken = createRefreshToken(user);
+        await simpanRefreshToken(pool, user.id, refreshToken);
