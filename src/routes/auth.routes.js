@@ -30,4 +30,66 @@ function formatUserPayload(user) {
 
 async function simpanRefreshToken(db, userId, token) {
     await db.query(
+        'INSERT INTO refresh_tokens (pengguna_id, token_hash, expires_at) VALUES (?, ?, ?)',
+        [userId, hashToken(token), getTokenExpiry(token)]
+    );
+}
+
+// REGISTER: hanya untuk membuat PEMILIK pertama
+router.post('/register', async (req, res) => {
+    const nama = String(req.body.nama || req.body.name || '').trim();
+    const username = String(req.body.username || '').trim();
+    const password = String(req.body.password || '');
+
+    if (!nama || !username || !password) {
+        return res.status(400).json({
+            success: false,
+            message: 'Nama, username, dan password wajib diisi'
+        });
+    }
+
+    if (password.length < 6) {
+        return res.status(400).json({
+            success: false,
+            message: 'Password minimal 6 karakter'
+        });
+    }
+
+    try {
+        const [owners] = await pool.query(
+            "SELECT id FROM pengguna WHERE peran = 'PEMILIK' LIMIT 1"
+        );
+
+        if (owners.length > 0) {
+            return res.status(403).json({
+                success: false,
+                message: 'Akun pemilik sudah ada. Akun kasir dibuat oleh pemilik.'
+            });
+        }
+
+        const passwordHash = await bcrypt.hash(password, 12);
+        const [result] = await pool.query(
+            `INSERT INTO pengguna (nama, username, password_hash, peran, aktif)
+             VALUES (?, ?, ?, 'PEMILIK', true)`,
+            [nama, username, passwordHash]
+        );
+
+        const user = { id: result.insertId, nama, username, peran: 'PEMILIK', aktif: true };
+        const accessToken = createAccessToken(user);
+        const refreshToken = createRefreshToken(user);
+        await simpanRefreshToken(pool, user.id, refreshToken);
+
+        const payload = formatUserPayload(user);
+        return res.status(201).json({
+            success: true,
+            message: 'Registrasi pemilik berhasil',
+            data: { pengguna: payload, user: payload, accessToken, refreshToken }
+        });
+    } catch (error) {
+        if (error.code === 'ER_DUP_ENTRY') {
+            return res.status(409).json({
+                success: false,
+                message: 'Username sudah digunakan'
+            });
+        }
    
