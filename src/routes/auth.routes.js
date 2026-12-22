@@ -213,4 +213,59 @@ router.post('/refresh', async (req, res) => {
             });
         }
 
-        
+        const newAccessToken = createAccessToken(user);
+        const newRefreshToken = createRefreshToken(user);
+        await simpanRefreshToken(conn, user.id, newRefreshToken);
+        await conn.commit();
+
+        return res.status(200).json({
+            success: true,
+            message: 'Token berhasil diperbarui',
+            data: { accessToken: newAccessToken, refreshToken: newRefreshToken }
+        });
+    } catch (error) {
+        if (conn) await conn.rollback().catch(() => {});
+        console.error('Refresh error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Terjadi kesalahan saat memperbarui token'
+        });
+    } finally {
+        if (conn) conn.release();
+    }
+});
+
+// LOGOUT (token tidak dicabut)
+router.post('/logout', (req, res) => {
+    return res.status(200).json({ success: true, message: 'Logout berhasil' });
+});
+
+// PROFIL PENGGUNA
+router.get('/profile', autentikasi, async (req, res) => {
+    try {
+        const [rows] = await pool.query(
+            'SELECT id, nama, username, peran, aktif FROM pengguna WHERE id = ?',
+            [req.user.id]
+        );
+
+        if (rows.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: 'Pengguna tidak ditemukan'
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            data: formatUserPayload(rows[0])
+        });
+    } catch (error) {
+        console.error('Profile error:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Gagal mengambil profil pengguna'
+        });
+    }
+});
+
+export default router;
