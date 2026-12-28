@@ -34,3 +34,15 @@ export function createRefreshToken(user) {
         { expiresIn: process.env.JWT_REFRESH_EXPIRES || '3650d' }
     );
 }
+
+export function hashToken(token) {
+    return crypto.createHash('sha256').update(String(token)).digest('hex');
+}
+
+export function getTokenExpiry(token) {
+    const decoded = jwt.decode(token);
+    if (decoded && decoded.exp) {
+        return new Date(decoded.exp * 1000);
+    }
+    return new Date(Date.now() + 3650 * 24 * 60 * 60 * 1000);
+}
